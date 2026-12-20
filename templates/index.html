@@ -314,6 +314,33 @@ section{margin-bottom:18px}
     </section>
 
     <section>
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <h3>问题类型分布</h3>
+          <div id="chartType" class="chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>关闭原因分布</h3>
+          <div id="chartReason" class="chart"></div>
+          <div id="legendReason" class="legend"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>未关闭账龄结构</h3>
+          <div id="chartOpenAge" class="chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>讨论热度分布</h3>
+          <div id="chartHeat" class="chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>作者构成</h3>
+          <div id="chartRoles" class="chart"></div>
+          <div id="legendRoles" class="legend"></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
       <div class="card report-card">
         <div class="card-head">
           <h3>初步分析报告</h3>
@@ -358,7 +385,7 @@ section{margin-bottom:18px}
             <thead>
               <tr>
                 <th class="col-check"></th>
-                <th>#</th><th>标题</th><th>状态</th><th>作者</th><th>标签</th><th>评论</th><th>天数</th><th>创建于</th>
+                <th>#</th><th>标题</th><th>状态</th><th>类型</th><th>作者</th><th>标签</th><th>评论</th><th>天数</th><th>创建于</th>
               </tr>
             </thead>
             <tbody id="tbody"></tbody>
@@ -760,7 +787,12 @@ function renderKpis(d){
     ['平均关闭耗时', s.closeDays == null ? '—' : s.closeDays + ' 天', '已关闭 issue'],
     ['未关闭平均存活', s.openAgeDays == null ? '—' : s.openAgeDays + ' 天', '越久越需清理'],
     ['参与人数', s.contributors, '不同创建者'],
-    ['标签种类', s.labelCount, '用于分类统计']
+    ['标签种类', s.labelCount, '用于分类统计'],
+    ['90 天未活跃', s.staleOpen, '未关闭且超 90 天无更新'],
+    ['零评论未关闭', s.silentOpen, '无人回应的 open issue'],
+    ['无指派人', s.noAssignee, '尚未分配 owner'],
+    ['无标签', s.noLabel, '尚未归类'],
+    ['平均评论', s.avgComments, '每条 issue 均值']
   ];
   $('kpis').innerHTML = cards.map((c) =>
     '<div class="kpi"><div class="k-label">' + esc(c[0]) + '</div>'
@@ -775,6 +807,13 @@ function renderCharts(d){
   $('chartLabels').innerHTML = barsSVG(d.labelDist, '#4f46e5');
   $('chartCreators').innerHTML = barsSVG(d.creators, '#0ea5e9');
   $('chartMonthly').innerHTML = lineSVG(d.monthly);
+  $('chartType').innerHTML = barsSVG(d.categoryDist, '#4f46e5');
+  $('chartReason').innerHTML = donutSVG(d.closeReasonDist);
+  $('legendReason').innerHTML = legendHTML(d.closeReasonDist);
+  $('chartOpenAge').innerHTML = barsSVG(d.openAgeDist, '#f59e0b');
+  $('chartHeat').innerHTML = barsSVG(d.commentsDist, '#10b981');
+  $('chartRoles').innerHTML = donutSVG(d.authorRoleDist);
+  $('legendRoles').innerHTML = legendHTML(d.authorRoleDist);
 }
 
 function renderReport(){
@@ -826,6 +865,7 @@ function renderList(){
         + '<td class="num">#' + it.number + '</td>'
         + '<td class="title-cell"><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a></td>'
         + '<td><span class="state ' + esc(it.state) + '">' + (it.state === 'open' ? '未关闭' : '已关闭') + '</span></td>'
+        + '<td>' + esc(it.category || '—') + '</td>'
         + '<td>' + esc(it.author || '—') + '</td>'
         + '<td>' + (labels || '<span class="muted">—</span>') + '</td>'
         + '<td>' + it.comments + '</td>'

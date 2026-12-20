@@ -86,6 +86,11 @@ button:disabled{opacity:.45; cursor:not-allowed}
     <div class="card"><h2>标签 TOP 10</h2><div class="chart" id="chart-labels"></div></div>
     <div class="card"><h2>月度新建 / 关闭趋势</h2><div class="chart" id="chart-monthly"></div></div>
     <div class="card"><h2>创建者 TOP 10</h2><div class="chart" id="chart-creators"></div></div>
+    <div class="card"><h2>问题类型分布</h2><div class="chart" id="chart-category"></div></div>
+    <div class="card"><h2>关闭原因分布</h2><div class="chart" id="chart-reason"></div></div>
+    <div class="card"><h2>未关闭账龄结构</h2><div class="chart" id="chart-open-age"></div></div>
+    <div class="card"><h2>讨论热度分布</h2><div class="chart" id="chart-comments"></div></div>
+    <div class="card"><h2>作者构成</h2><div class="chart" id="chart-roles"></div></div>
   </section>
 
   <section class="card">
@@ -107,6 +112,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
           <th class="sortable" data-key="number">#</th>
           <th class="sortable" data-key="title">标题</th>
           <th class="sortable" data-key="state">状态</th>
+          <th class="sortable" data-key="category">类型</th>
           <th class="sortable" data-key="author">作者</th>
           <th>标签</th>
           <th class="sortable" data-key="comments">评论</th>
@@ -133,6 +139,8 @@ const AXIS = {axisLine:{lineStyle:{color:"#d0d5dd"}}, axisLabel:{color:"#6b7280"
 const SPLIT = {splitLine:{lineStyle:{color:"#eef0f3"}}};
 
 const fmt = n => (n === null || n === undefined) ? "-" : Number(n).toLocaleString("zh-CN");
+const pct = (a, b) => b > 0 ? Math.round(a / b * 1000) / 10 : 0;
+const NO_DATA = {title:{text:"暂无数据", left:"center", top:"middle", textStyle:{color:"#6b7280", fontSize:13, fontWeight:"normal"}}};
 // 防御性取值：历史版本的 issues.json 里 labels 可能是 null
 const labelsOf = it => Array.isArray(it.labels) ? it.labels : [];
 const esc = s => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -146,6 +154,11 @@ function renderKpis(){
     {label:"平均关闭耗时", value:(s.closeDays === null ? "-" : s.closeDays + " 天"), sub:"已关闭 Issue 均值"},
     {label:"未结平均存活", value:(s.openAgeDays === null ? "-" : s.openAgeDays + " 天"), sub:"距今仍未关闭"},
     {label:"参与人数", value:fmt(s.contributors), sub:`使用 ${fmt(s.labelCount)} 个标签`},
+    {label:"90 天未活跃", value:fmt(s.staleOpen), sub:`占未关闭 ${pct(s.staleOpen, s.open)}%`, color:"var(--open)"},
+    {label:"零评论未关闭", value:fmt(s.silentOpen), sub:`占未关闭 ${pct(s.silentOpen, s.open)}%`, color:"var(--open)"},
+    {label:"无指派人", value:fmt(s.noAssignee), sub:`占比 ${pct(s.noAssignee, s.total)}%`},
+    {label:"无标签", value:fmt(s.noLabel), sub:`占比 ${pct(s.noLabel, s.total)}%`},
+    {label:"平均评论", value:fmt(s.avgComments), sub:"每条 Issue 均值"},
   ];
   document.getElementById("kpis").innerHTML = cards.map(c =>
     `<div class="kpi"><div class="label">${esc(c.label)}</div>
@@ -225,6 +238,39 @@ function renderCharts(){
         label:{show:true, position:"right", color:"#6b7280", fontSize:11}}]
     });
   }
+
+  drawDonut("chart-category", DATA.categoryDist);
+  drawDonut("chart-reason", DATA.closeReasonDist);
+  drawDonut("chart-roles", DATA.authorRoleDist);
+  drawBars("chart-open-age", DATA.openAgeDist, "#BA7517");
+  drawBars("chart-comments", DATA.commentsDist, "#1D9E75");
+}
+
+function drawDonut(id, data){
+  const c = newChart(id);
+  if (!c) return;
+  if (!data || !data.length){ c.setOption(NO_DATA); return; }
+  c.setOption({
+    color:PALETTE, tooltip:{trigger:"item", formatter:"{b}: {c} ({d}%)"},
+    legend:{textStyle:{color:"#6b7280", fontSize:11}, bottom:0},
+    series:[{type:"pie", radius:["45%","68%"], center:["50%","46%"], data:data,
+      label:{color:"#1f2328", fontSize:12, formatter:"{b}\n{c}"},
+      labelLine:{lineStyle:{color:"#d0d5dd"}}}]
+  });
+}
+
+function drawBars(id, data, color){
+  const c = newChart(id);
+  if (!c) return;
+  if (!data || !data.length){ c.setOption(NO_DATA); return; }
+  const d = data.slice().reverse();
+  c.setOption({
+    color:[color], grid:{...GRID, left:100}, tooltip:{trigger:"axis", axisPointer:{type:"shadow"}},
+    xAxis:{type:"value", ...AXIS, ...SPLIT},
+    yAxis:{type:"category", data:d.map(x => x.name), ...AXIS, axisTick:{show:false}},
+    series:[{type:"bar", data:d.map(x => x.value), barMaxWidth:18, itemStyle:{borderRadius:[0,4,4,0]},
+      label:{show:true, position:"right", color:"#6b7280", fontSize:11}}]
+  });
 }
 
 const state = {q:"", state:"", label:"", sortKey:"number", sortDir:"desc", page:1, size:20};
@@ -260,12 +306,13 @@ function renderTable(pages){
       <td class="num">#${esc(it.number)}</td>
       <td class="title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></td>
       <td><span class="badge ${it.state === "open" ? "open" : "closed"}">${esc(it.state)}</span></td>
+      <td>${esc(it.category || "—")}</td>
       <td>${esc(it.author)}</td>
       <td>${labelsOf(it).length ? labelsOf(it).map(l => `<span class="tag">${esc(l)}</span>`).join("") : `<span class="tag-empty">—</span>`}</td>
       <td class="num">${esc(it.comments)}</td>
       <td class="num">${esc(it.createdAt)}</td>
       <td class="num">${esc(it.days === null ? "—" : it.days)}</td>
-    </tr>`).join("") : `<tr><td colspan="8" class="empty">没有符合条件的 Issue</td></tr>`;
+    </tr>`).join("") : `<tr><td colspan="9" class="empty">没有符合条件的 Issue</td></tr>`;
 
   document.getElementById("count").textContent = `筛选出 ${filtered.length} / ${DATA.issues.length} 条`;
   document.getElementById("page-info").textContent = `第 ${state.page} / ${pages} 页`;

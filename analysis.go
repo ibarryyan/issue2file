@@ -125,29 +125,32 @@ var stopWordsZh = map[string]bool{
 
 // issueAnalysis 是单个 issue 的深度分析结果。
 type issueAnalysis struct {
-	Number       int      `json:"number"`
-	Title        string   `json:"title"`
-	URL          string   `json:"url"`
-	State        string   `json:"state"`
-	Author       string   `json:"author"`
-	Labels       []string `json:"labels"`
-	Assignees    []string `json:"assignees"`
-	Milestone    string   `json:"milestone"`
-	CreatedAt    string   `json:"createdAt"`
-	ClosedAt     string   `json:"closedAt"`
-	Days         int      `json:"days"`
-	Comments     int      `json:"comments"`
-	Participants int      `json:"participants"`
-	Words        int      `json:"words"`
-	CodeBlocks   int      `json:"codeBlocks"`
-	HasStack     bool     `json:"hasStack"`
-	Category     string   `json:"category"`
-	Priority     string   `json:"priority"`
-	Score        int      `json:"score"`
-	Reasons      []string `json:"reasons"`
-	Keywords     []string `json:"keywords"`
-	Summary      string   `json:"summary"`
-	AIInsight    string   `json:"aiInsight"`
+	Number            int      `json:"number"`
+	Title             string   `json:"title"`
+	URL               string   `json:"url"`
+	State             string   `json:"state"`
+	Author            string   `json:"author"`
+	AuthorAssociation string   `json:"authorAssociation"`
+	StateReason       string   `json:"stateReason"`
+	Labels            []string `json:"labels"`
+	Assignees         []string `json:"assignees"`
+	Milestone         string   `json:"milestone"`
+	CreatedAt         string   `json:"createdAt"`
+	ClosedAt          string   `json:"closedAt"`
+	Days              int      `json:"days"`
+	Comments          int      `json:"comments"`
+	Participants      int      `json:"participants"`
+	FirstResponseH    *float64 `json:"firstResponseHours"` // 首次响应耗时（小时），无评论或未拉取评论时为 null
+	Words             int      `json:"words"`
+	CodeBlocks        int      `json:"codeBlocks"`
+	HasStack          bool     `json:"hasStack"`
+	Category          string   `json:"category"`
+	Priority          string   `json:"priority"`
+	Score             int      `json:"score"`
+	Reasons           []string `json:"reasons"`
+	Keywords          []string `json:"keywords"`
+	Summary           string   `json:"summary"`
+	AIInsight         string   `json:"aiInsight"`
 }
 
 // classifyIssue 依据标题、标签、正文关键词给 issue 归类，并返回命中的关键词。
@@ -432,31 +435,35 @@ func deepAnalyze(issues []*github.Issue, now time.Time, comments map[int][]*gith
 		codeBlocks := len(fenceRe.FindAllString(body, -1)) / 2
 		prio, score, reasons := priorityOf(state, days, commentN, category, title, body, len(assignees) > 0, hasStack)
 		keywords := extractKeywords(title, body, 8)
+		firstResponse := firstResponseHours(issue, cms, created)
 
 		item := issueAnalysis{
-			Number:       issue.GetNumber(),
-			Title:        title,
-			URL:          issue.GetHTMLURL(),
-			State:        state,
-			Author:       issue.GetUser().GetLogin(),
-			Labels:       labels,
-			Assignees:    assignees,
-			Milestone:    issue.Milestone.GetTitle(),
-			CreatedAt:    created.Format(layoutDate),
-			ClosedAt:     closedAt,
-			Days:         days,
-			Comments:     commentN,
-			Participants: len(people),
-			Words:        countWords(body),
-			CodeBlocks:   codeBlocks,
-			HasStack:     hasStack,
-			Category:     category,
-			Priority:     prio,
-			Score:        score,
-			Reasons:      reasons,
-			Keywords:     keywords,
-			Summary:      "",
-			AIInsight:    "",
+			Number:            issue.GetNumber(),
+			Title:             title,
+			URL:               issue.GetHTMLURL(),
+			State:             state,
+			Author:            issue.GetUser().GetLogin(),
+			AuthorAssociation: strings.ToUpper(issue.GetAuthorAssociation()),
+			StateReason:       strings.ToLower(issue.GetStateReason()),
+			Labels:            labels,
+			Assignees:         assignees,
+			Milestone:         issue.Milestone.GetTitle(),
+			CreatedAt:         created.Format(layoutDate),
+			ClosedAt:          closedAt,
+			Days:              days,
+			Comments:          commentN,
+			Participants:      len(people),
+			FirstResponseH:    firstResponse,
+			Words:             countWords(body),
+			CodeBlocks:        codeBlocks,
+			HasStack:          hasStack,
+			Category:          category,
+			Priority:          prio,
+			Score:             score,
+			Reasons:           reasons,
+			Keywords:          keywords,
+			Summary:           "",
+			AIInsight:         "",
 		}
 		item.Summary = summarizeItem(item)
 		items = append(items, item)
@@ -475,6 +482,43 @@ func deepAnalyze(issues []*github.Issue, now time.Time, comments map[int][]*gith
 	ageDist := orderAgeBuckets(ageCount)
 
 	return items, catDist, prioDist, kwDist, ageDist
+}
+
+// firstResponseHours 计算从创建到第一条「非作者本人」评论的小时数。
+// 只有拉取到评论时才有意义；作者自评不算外部响应，找不到非本人评论时退回最早一条。
+func firstResponseHours(issue *github.Issue, comments []*github.IssueComment, created time.Time) *float64 {
+	if len(comments) == 0 || created.IsZero() {
+		return nil
+	}
+	self := issue.GetUser().GetLogin()
+	var earliest, fallback time.Time
+	for _, c := range comments {
+		t := c.GetCreatedAt().Time
+		if t.IsZero() {
+			continue
+		}
+		if fallback.IsZero() || t.Before(fallback) {
+			fallback = t
+		}
+		if self != "" && c.GetUser().GetLogin() == self {
+			continue
+		}
+		if earliest.IsZero() || t.Before(earliest) {
+			earliest = t
+		}
+	}
+	if earliest.IsZero() {
+		earliest = fallback
+	}
+	if earliest.IsZero() {
+		return nil
+	}
+	h := earliest.Sub(created).Hours()
+	if h < 0 {
+		h = 0
+	}
+	v := round1(h)
+	return &v
 }
 
 // summarizeItem 生成一句话结论，便于在卡片与报告里直接展示。
@@ -558,12 +602,18 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 	b.WriteString(fmt.Sprintf("| 未关闭平均存活 | %s |\n", daysText(s.OpenAgeDays)))
 	b.WriteString(fmt.Sprintf("| 参与人数 | %d |\n", s.Contributors))
 	b.WriteString(fmt.Sprintf("| 使用到的标签数 | %d |\n", s.LabelCount))
+	b.WriteString(fmt.Sprintf("| 平均评论数 | %.1f 条 |\n", s.AvgComments))
+	b.WriteString(fmt.Sprintf("| 无标签 issue | %d（%.1f%%） |\n", s.NoLabel, pct(s.NoLabel, s.Total)))
+	b.WriteString(fmt.Sprintf("| 无指派人 issue | %d（%.1f%%） |\n", s.NoAssignee, pct(s.NoAssignee, s.Total)))
+	b.WriteString(fmt.Sprintf("| 无里程碑 issue | %d（%.1f%%） |\n", s.NoMilestone, pct(s.NoMilestone, s.Total)))
+	b.WriteString(fmt.Sprintf("| 零评论的未关闭 issue | %d（占未关闭 %.1f%%） |\n", s.SilentOpen, pct(s.SilentOpen, s.Open)))
+	b.WriteString(fmt.Sprintf("| 超 90 天无更新的未关闭 issue | %d（占未关闭 %.1f%%） |\n", s.StaleOpen, pct(s.StaleOpen, s.Open)))
 	if len(data.Monthly) > 0 {
 		first, last := data.Monthly[0], data.Monthly[len(data.Monthly)-1]
 		b.WriteString(fmt.Sprintf("| 时间跨度 | %s ~ %s（共 %d 个月） |\n", first.Month, last.Month, len(data.Monthly)))
 	}
 
-	b.WriteString("\n## 二、状态分布\n\n")
+	b.WriteString("\n## 二、状态分布与关闭原因\n\n")
 	if len(data.StatusDist) == 0 {
 		b.WriteString("暂无数据。\n")
 	} else {
@@ -573,7 +623,67 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		}
 	}
 
-	b.WriteString("\n## 三、标签 TOP 10\n\n")
+	b.WriteString("\n### 2.2 关闭原因分布\n\n")
+	if len(data.CloseReasonDist) == 0 {
+		b.WriteString("暂无已关闭 issue，无法评估关闭原因。\n")
+	} else {
+		closedTotal := 0
+		for _, it := range data.CloseReasonDist {
+			closedTotal += it.Value
+		}
+		b.WriteString("| 关闭原因 | 数量 | 占已关闭 |\n|---|---|---|\n")
+		for _, it := range data.CloseReasonDist {
+			b.WriteString(fmt.Sprintf("| %s | %d | %.1f%% |\n", it.Name, it.Value, pct(it.Value, closedTotal)))
+		}
+	}
+
+	b.WriteString("\n## 三、问题结构与社区画像\n\n")
+	b.WriteString("### 3.1 问题类型分布（规则引擎）\n\n")
+	if len(data.CategoryDist) == 0 {
+		b.WriteString("暂无数据。\n")
+	} else {
+		b.WriteString("| 类型 | 数量 | 占比 |\n|---|---|---|\n")
+		for _, it := range data.CategoryDist {
+			b.WriteString(fmt.Sprintf("| %s | %d | %.1f%% |\n", it.Name, it.Value, pct(it.Value, s.Total)))
+		}
+	}
+
+	b.WriteString("\n### 3.2 未关闭 issue 账龄结构\n\n")
+	if len(data.OpenAgeDist) == 0 {
+		b.WriteString("没有未关闭的 issue。\n")
+	} else {
+		overdue := 0
+		b.WriteString("| 距最后更新 | 数量 | 占未关闭 |\n|---|---|---|\n")
+		for _, it := range data.OpenAgeDist {
+			if it.Name == "91-180 天" || it.Name == "181-365 天" || it.Name == "超过 365 天" {
+				overdue += it.Value
+			}
+			b.WriteString(fmt.Sprintf("| %s | %d | %.1f%% |\n", it.Name, it.Value, pct(it.Value, s.Open)))
+		}
+		b.WriteString(fmt.Sprintf("\n- 超过 90 天没有更新的未关闭 issue：**%d** 个（占未关闭 %.1f%%）\n", overdue, pct(overdue, s.Open)))
+	}
+
+	b.WriteString("\n### 3.3 讨论热度分布\n\n")
+	if len(data.CommentsDist) == 0 {
+		b.WriteString("暂无数据。\n")
+	} else {
+		b.WriteString("| 评论数 | 数量 | 占比 |\n|---|---|---|\n")
+		for _, it := range data.CommentsDist {
+			b.WriteString(fmt.Sprintf("| %s | %d | %.1f%% |\n", it.Name, it.Value, pct(it.Value, s.Total)))
+		}
+	}
+
+	b.WriteString("\n### 3.4 作者构成\n\n")
+	if len(data.AuthorRoleDist) == 0 {
+		b.WriteString("暂无数据。\n")
+	} else {
+		b.WriteString("| 作者身份 | 数量 | 占比 |\n|---|---|---|\n")
+		for _, it := range data.AuthorRoleDist {
+			b.WriteString(fmt.Sprintf("| %s | %d | %.1f%% |\n", it.Name, it.Value, pct(it.Value, s.Total)))
+		}
+	}
+
+	b.WriteString("\n## 四、标签 TOP 10\n\n")
 	if len(data.LabelDist) == 0 {
 		b.WriteString("该仓库的 issue 尚未使用标签。\n")
 	} else {
@@ -583,7 +693,7 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		}
 	}
 
-	b.WriteString("\n## 四、月度趋势\n\n")
+	b.WriteString("\n## 五、月度趋势\n\n")
 	if len(data.Monthly) == 0 {
 		b.WriteString("暂无数据。\n")
 	} else {
@@ -607,7 +717,7 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		}
 	}
 
-	b.WriteString("\n## 五、活跃创建者 TOP 10\n\n")
+	b.WriteString("\n## 六、活跃创建者 TOP 10\n\n")
 	if len(data.Creators) == 0 {
 		b.WriteString("暂无数据。\n")
 	} else {
@@ -636,8 +746,8 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		return derefInt(openIssues[i].Days) > derefInt(openIssues[j].Days)
 	})
 
-	b.WriteString("\n## 六、需要重点关注\n\n")
-	b.WriteString("### 6.1 积压最久的未关闭 issue（TOP 5）\n\n")
+	b.WriteString("\n## 七、需要重点关注\n\n")
+	b.WriteString("### 7.1 积压最久的未关闭 issue（TOP 5）\n\n")
 	if len(openIssues) == 0 {
 		b.WriteString("没有未关闭的 issue，仓库状态健康。\n")
 	} else {
@@ -658,7 +768,7 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		}
 		return byComments[i].Number < byComments[j].Number
 	})
-	b.WriteString("\n### 6.2 讨论最热烈的 issue（TOP 5）\n\n")
+	b.WriteString("\n### 7.2 讨论最热烈的 issue（TOP 5）\n\n")
 	if len(byComments) == 0 {
 		b.WriteString("暂无数据。\n")
 	} else {
@@ -672,16 +782,64 @@ func BuildOverviewReport(data DashboardData, repo repoInfo) string {
 		}
 	}
 
-	b.WriteString("\n### 6.3 结构性风险\n\n")
+	sleeping := make([]IssueView, 0)
+	for _, it := range data.Issues {
+		if it.State == "open" && it.IdleDays != nil && *it.IdleDays > 90 {
+			sleeping = append(sleeping, it)
+		}
+	}
+	sort.SliceStable(sleeping, func(i, j int) bool {
+		return derefInt(sleeping[i].IdleDays) > derefInt(sleeping[j].IdleDays)
+	})
+	b.WriteString("\n### 7.3 沉睡最久的未关闭 issue（超过 90 天无更新，TOP 5）\n\n")
+	if len(sleeping) == 0 {
+		b.WriteString("没有超过 90 天无更新的未关闭 issue。\n")
+	} else {
+		b.WriteString("| 编号 | 标题 | 距最后更新 | 评论 | 指派人 |\n|---|---|---|---|---|\n")
+		for i, it := range sleeping {
+			if i >= 5 {
+				break
+			}
+			assignee := "无"
+			if it.HasAssignee {
+				assignee = "有"
+			}
+			b.WriteString(fmt.Sprintf("| [#%d](%s) | %s | %d 天 | %d | %s |\n",
+				it.Number, it.URL, escapeTableCell(it.Title), derefInt(it.IdleDays), it.Comments, assignee))
+		}
+	}
+
+	b.WriteString("\n### 7.4 结构性风险\n\n")
 	b.WriteString(fmt.Sprintf("- 无标签 issue：%d 个（占 %.1f%%）\n", noLabel, pct(noLabel, s.Total)))
-	b.WriteString(fmt.Sprintf("- 未关闭且存活超过 180 天：%d 个\n", staleOpen))
+	b.WriteString(fmt.Sprintf("- 无指派人 issue：%d 个（占 %.1f%%）\n", s.NoAssignee, pct(s.NoAssignee, s.Total)))
+	b.WriteString(fmt.Sprintf("- 无里程碑 issue：%d 个（占 %.1f%%）\n", s.NoMilestone, pct(s.NoMilestone, s.Total)))
+	b.WriteString(fmt.Sprintf("- 未关闭且 0 评论：%d 个（占未关闭 %.1f%%）\n", s.SilentOpen, pct(s.SilentOpen, s.Open)))
+	b.WriteString(fmt.Sprintf("- 未关闭且存活超过 180 天：%d 个；超 90 天无更新：%d 个\n", staleOpen, s.StaleOpen))
+	if len(data.CloseReasonDist) > 0 {
+		parts := make([]string, 0, len(data.CloseReasonDist))
+		closedTotal := 0
+		for _, it := range data.CloseReasonDist {
+			closedTotal += it.Value
+		}
+		for _, it := range data.CloseReasonDist {
+			parts = append(parts, fmt.Sprintf("%s %.1f%%", it.Name, pct(it.Value, closedTotal)))
+		}
+		b.WriteString(fmt.Sprintf("- 关闭原因构成：%s\n", strings.Join(parts, "、")))
+	}
+	if len(data.CategoryDist) > 0 {
+		parts := make([]string, 0, len(data.CategoryDist))
+		for _, it := range data.CategoryDist {
+			parts = append(parts, fmt.Sprintf("%s %.1f%%", it.Name, pct(it.Value, s.Total)))
+		}
+		b.WriteString(fmt.Sprintf("- 问题类型构成：%s\n", strings.Join(parts, "、")))
+	}
 	if s.CloseDays != nil {
 		b.WriteString(fmt.Sprintf("- 平均关闭耗时 %.1f 天，%s\n", *s.CloseDays, closeSpeedComment(*s.CloseDays)))
 	} else {
 		b.WriteString("- 尚无已关闭 issue，无法评估处理效率\n")
 	}
 
-	b.WriteString("\n## 七、行动建议\n\n")
+	b.WriteString("\n## 八、行动建议\n\n")
 	for _, tip := range buildAdvice(data, noLabel, staleOpen) {
 		b.WriteString(fmt.Sprintf("- %s\n", tip))
 	}
@@ -704,6 +862,9 @@ func BuildDeepReport(items []issueAnalysis, meta Meta, catDist, prioDist, kwDist
 	b.WriteString(fmt.Sprintf("| 处理耗时 | %s |\n", distText(ageDist)))
 	if len(kwDist) > 0 {
 		b.WriteString(fmt.Sprintf("| 高频关键词 | %s |\n", distText(topNToNameValue(kwDist, 10))))
+	}
+	if resp := responseStats(items); resp != "" {
+		b.WriteString(fmt.Sprintf("| 首次响应 | %s |\n", resp))
 	}
 
 	if len(items) > 0 {
@@ -738,6 +899,11 @@ func BuildDeepReport(items []issueAnalysis, meta Meta, catDist, prioDist, kwDist
 			it.State, it.CreatedAt, ageLine(it), it.Author))
 		b.WriteString(fmt.Sprintf("- 规模：正文约 %d 字，代码块 %d 处，评论 %d 条，参与 %d 人%s\n",
 			it.Words, it.CodeBlocks, it.Comments, it.Participants, stackLine(it)))
+		if it.FirstResponseH != nil {
+			b.WriteString(fmt.Sprintf("- 首次响应：%.1f 小时后（%s）\n", *it.FirstResponseH, responseSpeedComment(*it.FirstResponseH)))
+		} else if it.Comments == 0 {
+			b.WriteString("- 首次响应：暂无评论\n")
+		}
 		if len(it.Labels) > 0 {
 			b.WriteString(fmt.Sprintf("- 标签：%s\n", strings.Join(mapLabels(it.Labels), "、")))
 		}
@@ -786,6 +952,48 @@ func topNToNameValue(in []NameValue, n int) []NameValue {
 	return in
 }
 
+// responseStats 汇总一批 issue 的首次响应时长，仅统计已拉取到评论的条目。
+func responseStats(items []issueAnalysis) string {
+	var hs []float64
+	withComments := 0
+	for _, it := range items {
+		if it.Comments > 0 {
+			withComments++
+		}
+		if it.FirstResponseH != nil {
+			hs = append(hs, *it.FirstResponseH)
+		}
+	}
+	if len(hs) == 0 {
+		return ""
+	}
+	sort.Float64s(hs)
+	mid := len(hs) / 2
+	median := hs[mid]
+	if len(hs)%2 == 0 {
+		median = (hs[mid-1] + hs[mid]) / 2
+	}
+	slow := 0
+	for _, h := range hs {
+		if h > 72 {
+			slow++
+		}
+	}
+	return fmt.Sprintf("中位 %.1f 小时（%d/%d 个有评论的 issue 进入统计，%d 个超过 72 小时）",
+		round1(median), len(hs), withComments, slow)
+}
+
+func responseSpeedComment(hours float64) string {
+	switch {
+	case hours <= 24:
+		return "响应及时"
+	case hours <= 72:
+		return "响应可接受"
+	default:
+		return "响应偏慢"
+	}
+}
+
 func distText(items []NameValue) string {
 	if len(items) == 0 {
 		return "暂无数据"
@@ -815,6 +1023,15 @@ func buildAdvice(data DashboardData, noLabel, staleOpen int) []string {
 	}
 	if s.CloseDays != nil && *s.CloseDays > 30 {
 		tips = append(tips, fmt.Sprintf("平均关闭耗时 %.1f 天偏长，可考虑给高频模块指定 owner 并设定 SLA。", *s.CloseDays))
+	}
+	if s.NoAssignee > 0 && s.Total > 0 {
+		tips = append(tips, fmt.Sprintf("有 %d 个 issue 没有指派人（占 %.1f%%），建议在分诊时明确 owner，否则容易长期无人跟进。", s.NoAssignee, pct(s.NoAssignee, s.Total)))
+	}
+	if s.SilentOpen > 0 {
+		tips = append(tips, fmt.Sprintf("有 %d 个未关闭 issue 没有任何评论，建议先逐条确认是否仍在处理，或补充回应后关闭。", s.SilentOpen))
+	}
+	if s.StaleOpen > 0 {
+		tips = append(tips, fmt.Sprintf("有 %d 个未关闭 issue 超过 90 天没有更新，建议按账龄清理：确认进展、降级规划或直接关闭。", s.StaleOpen))
 	}
 	if len(data.LabelDist) > 0 {
 		top := data.LabelDist[0]

@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>issue2file：把 GitHub Issue 整仓搬回本地</title>
+  <meta name="description" content="issue2file 是一个 Go 编写的开源命令行工具，把 GitHub 仓库的全部 Issue 导出为本地 Markdown，并生成 AI 分析总结与可视化面板。">
+  <meta name="theme-color" content="#14161a">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/atkinson-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="issue2file 首页">
+        <span class="brand-mark mono" aria-hidden="true">&gt;_</span>
+        <span class="brand-name">issue2file</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#flow">工作流</a>
+        <a href="#dashboard">面板</a>
+        <a href="#features">能力</a>
+        <a href="#start">上手</a>
+      </nav>
+      <a class="nav-gh" href="https://github.com/ibarryyan/issue2file" target="_blank" rel="noopener">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub 仓库</span>
+        <span class="nav-star mono" aria-label="60 个 Star">60</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>把仓库 Issue，<br>整仓搬回本地。</h1>
+          <p class="lede">一条 Go 命令，把 GitHub 仓库的全部 Issue 导出为 Markdown，再生成 AI 总结与可视化面板。</p>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="https://github.com/ibarryyan/issue2file" target="_blank" rel="noopener">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+              <span>在 GitHub 查看仓库</span>
+            </a>
+            <button class="btn btn--quiet" type="button" data-copy="git clone https://github.com/ibarryyan/issue2file">复制安装命令</button>
+          </div>
+          <dl class="hero-facts">
+            <div>
+              <dt>运行环境</dt>
+              <dd class="mono">Go 1.23+</dd>
+            </div>
+            <div>
+              <dt>许可</dt>
+              <dd>MIT</dd>
+            </div>
+            <div>
+              <dt>部署</dt>
+              <dd>单文件二进制</dd>
+            </div>
+          </dl>
+        </div>
+
+        <figure class="terminal" data-terminal aria-label="issue2file 在 go-echarts/go-echarts 仓库上的真实运行输出">
+          <figcaption class="terminal-cap">go-echarts/go-echarts 的真实终端输出，记录于 2026-12-20 11:08</figcaption>
+          <pre class="terminal-body mono" aria-live="off"><code><span class="tl"><span class="t-prompt">$</span> ./issue2file go-echarts/go-echarts</span><span class="tl t-dim">已加载配置文件: config.example.conf</span><span class="tl">正在获取仓库 go-echarts/go-echarts 的issues...</span><span class="tl t-dim">提示: 未提供GitHub Token，使用匿名访问（API限制较严格）</span><span class="tl"><span class="t-cool">已过滤 324 个 Pull Request</span>，剩余 <span class="t-accent">295</span> 个 issue</span><span class="tl">已保存 issue #1: 如何安装？</span><span class="tl">已保存 issue #47: 正在尝试将该库引入金融类app展示k线…</span><span class="tl t-dim">……</span><span class="tl">完成！共保存了 <span class="t-accent">295</span> 个 issues 到目录: issues_go-echarts_go-echarts</span><span class="tl">正在生成可视化面板...</span><span class="tl">可视化面板已生成: <span class="t-cool">issues_go-echarts_go-echarts/dashboard.html</span></span><span class="tl"><span class="t-prompt">$</span> <span class="t-caret" aria-hidden="true"></span></span></code></pre>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 工作流 -->
+    <section class="section flow" id="flow">
+      <div class="container flow-grid">
+        <header class="section-head">
+          <h2>一次抓取，<br>三种产物</h2>
+          <p class="lead">三个分支共享内存里的同一份 Issue 列表，不重复请求 API。</p>
+        </header>
+        <ol class="flow-list">
+          <li class="flow-row">
+            <div class="flow-main">
+              <h3>拉取</h3>
+              <p>按 <code>state=all</code> 翻页读取全部 Issue，每页 100 条；Pull Request 默认过滤，加 <code>-includePR</code> 可保留。</p>
+            </div>
+            <div class="flow-side">
+              <span class="flow-num mono" aria-hidden="true">01</span>
+              <span class="flow-meta mono">100 / 页</span>
+            </div>
+          </li>
+          <li class="flow-row">
+            <div class="flow-main">
+              <h3>落盘</h3>
+              <p>每个 Issue 生成一个 Markdown，记录标题、状态、创建者、标签、指派人、里程碑、正文与链接。</p>
+            </div>
+            <div class="flow-side">
+              <span class="flow-num mono" aria-hidden="true">02</span>
+              <span class="flow-meta mono">issue_N_标题.md</span>
+            </div>
+          </li>
+          <li class="flow-row">
+            <div class="flow-main">
+              <h3>分析</h3>
+              <p>把全部 Issue 拼成一张表交给大模型，默认 DeepSeek；未提供 AI Token 时明确提示并跳过。</p>
+            </div>
+            <div class="flow-side">
+              <span class="flow-num mono" aria-hidden="true">03</span>
+              <span class="flow-meta mono">--ai</span>
+            </div>
+          </li>
+          <li class="flow-row">
+            <div class="flow-main">
+              <h3>出图</h3>
+              <p>默认产出单文件 <code>dashboard.html</code> 与 <code>issues.json</code>，另可选三张 go-echarts 图表。</p>
+            </div>
+            <div class="flow-side">
+              <span class="flow-num mono" aria-hidden="true">04</span>
+              <span class="flow-meta mono">dashboard.html</span>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 面板 -->
+    <section class="section dashboard" id="dashboard">
+      <div class="container">
+        <header class="section-head section-head--split">
+          <h2>导出即得一块面板</h2>
+          <p class="lead">数据已内嵌进 <code>dashboard.html</code>，双击用浏览器打开即可，不依赖外网 CDN。</p>
+        </header>
+
+        <div class="dash" data-reveal>
+          <div class="dash-kpis">
+            <div class="kpi">
+              <span class="kpi-value mono">295</span>
+              <span class="kpi-label">Issue 总数</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">78.6%</span>
+              <span class="kpi-label">关闭率</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">191.2<span class="kpi-unit">天</span></span>
+              <span class="kpi-label">平均关闭耗时</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">229</span>
+              <span class="kpi-label">参与人数</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">61</span>
+              <span class="kpi-label">90 天无更新的未关闭 Issue</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">157</span>
+              <span class="kpi-label">无标签 Issue · 53.2%</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">270</span>
+              <span class="kpi-label">无指派人 Issue · 91.5%</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-value mono">2.3</span>
+              <span class="kpi-label">平均每条评论数</span>
+            </div>
+          </div>
+
+          <div class="dash-grid">
+            <article class="dash-card dash-card--donut">
+              <h3 class="dash-title">状态分布</h3>
+              <div class="donut-wrap">
+                <svg class="donut" viewBox="0 0 160 160" role="img" aria-label="295 个 Issue 中已关闭 232 个，未关闭 63 个">
+                  <circle class="donut-closed" cx="80" cy="80" r="58"></circle>
+                  <circle class="donut-open" cx="80" cy="80" r="58"></circle>
+                </svg>
+                <div class="donut-center">
+                  <span class="mono donut-total">295</span>
+                  <span class="donut-cap">Issue</span>
+                </div>
+              </div>
+              <ul class="legend" aria-label="状态图例">
+                <li><i class="swatch swatch--accent"></i><span>未关闭</span><span class="mono">63 / 21.4%</span></li>
+                <li><i class="swatch swatch--cool"></i><span>已关闭</span><span class="mono">232 / 78.6%</span></li>
+              </ul>
+            </article>
+
+            <article class="dash-card dash-card--labels">
+              <h3 class="dash-title">标签分布 前 6</h3>
+              <ul class="bars">
+                <li class="bar-row">
+                  <span class="bar-name">question</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span>
+                  <span class="bar-val mono">59</span>
+                </li>
+                <li class="bar-row">
+                  <span class="bar-name">enhancement</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 78%"></span></span>
+                  <span class="bar-val mono">46</span>
+                </li>
+                <li class="bar-row">
+                  <span class="bar-name">bug</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 28.8%"></span></span>
+                  <span class="bar-val mono">17</span>
+                </li>
+                <li class="bar-row">
+                  <span class="bar-name">upstream/outside</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 18.6%"></span></span>
+                  <span class="bar-val mono">11</span>
+                </li>
+                <li class="bar-row">
+                  <span class="bar-name">need investigation</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 15.3%"></span></span>
+                  <span class="bar-val mono">9</span>
+                </li>
+                <li class="bar-row">
+                  <span class="bar-name">good first issue</span>
+                  <span class="bar-track"><span class="bar-fill" style="--w: 10.2%"></span></span>
+                  <span class="bar-val mono">6</span>
+                </li>
+              </ul>
+            </article>
+
+            <article class="dash-card dash-card--trend">
+              <h3 class="dash-title">按年新建与关闭</h3>
+              <ul class="legend legend--row" aria-label="趋势图例">
+                <li><i class="swatch swatch--cool"></i><span>新建</span></li>
+                <li><i class="swatch swatch--accent"></i><span>关闭</span></li>
+              </ul>
+              <svg class="trend" viewBox="0 0 620 240" role="img" aria-label="2019 至 2026 年每年新建与关闭 Issue 数量柱状图">
+                <line class="trend-axis" x1="32" y1="200" x2="612" y2="200"></line>
+                <line class="trend-grid" x1="32" y1="130" x2="612" y2="130"></line>
+                <line class="trend-grid" x1="32" y1="60" x2="612" y2="60"></line>
+                <text class="trend-tick mono" x="24" y="204">0</text>
+                <text class="trend-tick mono" x="24" y="134">50</text>
+                <text class="trend-tick mono" x="24" y="64">100</text>
+                <!-- 2019: 32 / 11 -->
+                <g><title>2019 年：新建 32，关闭 11</title>
+                  <rect class="bar-created" x="57" y="142" width="20" height="58" rx="2"></rect>
+                  <rect class="bar-closed" x="82" y="180" width="20" height="20" rx="2"></rect>
+                  <text class="trend-x mono" x="80" y="224">2019</text>
+                </g>
+                <!-- 2020: 45 / 54 -->
+                <g><title>2020 年：新建 45，关闭 54</title>
+                  <rect class="bar-created" x="130" y="119" width="20" height="81" rx="2"></rect>
+                  <rect class="bar-closed" x="155" y="103" width="20" height="97" rx="2"></rect>
+                  <text class="trend-x mono" x="153" y="224">2020</text>
+                </g>
+                <!-- 2021: 43 / 12 -->
+                <g><title>2021 年：新建 43，关闭 12</title>
+                  <rect class="bar-created" x="203" y="123" width="20" height="77" rx="2"></rect>
+                  <rect class="bar-closed" x="228" y="179" width="20" height="21" rx="2"></rect>
+                  <text class="trend-x mono" x="226" y="224">2021</text>
+                </g>
+                <!-- 2022: 38 / 14 -->
+                <g><title>2022 年：新建 38，关闭 14</title>
+                  <rect class="bar-created" x="276" y="132" width="20" height="68" rx="2"></rect>
+                  <rect class="bar-closed" x="301" y="175" width="20" height="25" rx="2"></rect>
+                  <text class="trend-x mono" x="299" y="224">2022</text>
+                </g>
+                <!-- 2023: 33 / 20 -->
+                <g><title>2023 年：新建 33，关闭 20</title>
+                  <rect class="bar-created" x="349" y="141" width="20" height="59" rx="2"></rect>
+                  <rect class="bar-closed" x="374" y="164" width="20" height="36" rx="2"></rect>
+                  <text class="trend-x mono" x="372" y="224">2023</text>
+                </g>
+                <!-- 2024: 69 / 93 -->
+                <g><title>2024 年：新建 69，关闭 93</title>
+                  <rect class="bar-created" x="422" y="77" width="20" height="123" rx="2"></rect>
+                  <rect class="bar-closed" x="447" y="34" width="20" height="166" rx="2"></rect>
+                  <text class="trend-x mono" x="445" y="224">2024</text>
+                </g>
+                <!-- 2025: 30 / 26 -->
+                <g><title>2025 年：新建 30，关闭 26</title>
+                  <rect class="bar-created" x="495" y="146" width="20" height="54" rx="2"></rect>
+                  <rect class="bar-closed" x="520" y="154" width="20" height="46" rx="2"></rect>
+                  <text class="trend-x mono" x="518" y="224">2025</text>
+                </g>
+                <!-- 2026: 5 / 2 -->
+                <g><title>2026 年：新建 5，关闭 2</title>
+                  <rect class="bar-created" x="568" y="191" width="20" height="9" rx="2"></rect>
+                  <rect class="bar-closed" x="593" y="196" width="20" height="4" rx="2"></rect>
+                  <text class="trend-x mono" x="591" y="224">2026</text>
+                </g>
+              </svg>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">问题类型分布</h3>
+              <ul class="bars" aria-label="按规则引擎划分的问题类型分布">
+                <li class="bar-row"><span class="bar-name">咨询</span><span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span><span class="bar-val mono">102</span></li>
+                <li class="bar-row"><span class="bar-name">需求</span><span class="bar-track"><span class="bar-fill" style="--w: 71%"></span></span><span class="bar-val mono">72</span></li>
+                <li class="bar-row"><span class="bar-name">缺陷</span><span class="bar-track"><span class="bar-fill" style="--w: 58%"></span></span><span class="bar-val mono">59</span></li>
+                <li class="bar-row"><span class="bar-name">其他</span><span class="bar-track"><span class="bar-fill" style="--w: 45%"></span></span><span class="bar-val mono">46</span></li>
+                <li class="bar-row"><span class="bar-name">工程</span><span class="bar-track"><span class="bar-fill" style="--w: 12%"></span></span><span class="bar-val mono">12</span></li>
+                <li class="bar-row"><span class="bar-name">文档</span><span class="bar-track"><span class="bar-fill" style="--w: 4%"></span></span><span class="bar-val mono">4</span></li>
+              </ul>
+              <p class="dash-note mono">咨询与需求占 59%，缺陷不足两成</p>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">未关闭账龄结构</h3>
+              <ul class="bars" aria-label="未关闭 Issue 距最后一次更新的天数分布">
+                <li class="bar-row"><span class="bar-name">超过 365 天</span><span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span><span class="bar-val mono">58</span></li>
+                <li class="bar-row"><span class="bar-name">181-365 天</span><span class="bar-track"><span class="bar-fill" style="--w: 2%"></span></span><span class="bar-val mono">1</span></li>
+                <li class="bar-row"><span class="bar-name">91-180 天</span><span class="bar-track"><span class="bar-fill" style="--w: 3.4%"></span></span><span class="bar-val mono">2</span></li>
+                <li class="bar-row"><span class="bar-name">31-90 天</span><span class="bar-track"><span class="bar-fill" style="--w: 2%"></span></span><span class="bar-val mono">1</span></li>
+                <li class="bar-row"><span class="bar-name">30 天内</span><span class="bar-track"><span class="bar-fill" style="--w: 2%"></span></span><span class="bar-val mono">1</span></li>
+              </ul>
+              <p class="dash-note mono">63 个未关闭中 58 个超过一年未更新</p>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">讨论热度分布</h3>
+              <ul class="bars" aria-label="按评论条数划分的讨论热度分布">
+                <li class="bar-row"><span class="bar-name">1-2 条</span><span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span><span class="bar-val mono">168</span></li>
+                <li class="bar-row"><span class="bar-name">3-5 条</span><span class="bar-track"><span class="bar-fill" style="--w: 33%"></span></span><span class="bar-val mono">55</span></li>
+                <li class="bar-row"><span class="bar-name">0 条</span><span class="bar-track"><span class="bar-fill" style="--w: 27%"></span></span><span class="bar-val mono">45</span></li>
+                <li class="bar-row"><span class="bar-name">6-10 条</span><span class="bar-track"><span class="bar-fill" style="--w: 11%"></span></span><span class="bar-val mono">19</span></li>
+                <li class="bar-row"><span class="bar-name">10 条以上</span><span class="bar-track"><span class="bar-fill" style="--w: 5%"></span></span><span class="bar-val mono">8</span></li>
+              </ul>
+              <p class="dash-note mono">45 条零评论，其中 16 条仍未关闭</p>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">关闭原因分布</h3>
+              <ul class="bars" aria-label="已关闭 Issue 的原因分布">
+                <li class="bar-row"><span class="bar-name">已完成</span><span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span><span class="bar-val mono">223</span></li>
+                <li class="bar-row"><span class="bar-name">不计划处理</span><span class="bar-track"><span class="bar-fill" style="--w: 4%"></span></span><span class="bar-val mono">9</span></li>
+              </ul>
+              <p class="dash-note mono">232 个已关闭 Issue 全部有明确关闭原因</p>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">作者构成</h3>
+              <ul class="bars" aria-label="按作者与仓库关系划分的 Issue 来源">
+                <li class="bar-row"><span class="bar-name">社区用户</span><span class="bar-track"><span class="bar-fill" style="--w: 100%"></span></span><span class="bar-val mono">251</span></li>
+                <li class="bar-row"><span class="bar-name">贡献者</span><span class="bar-track"><span class="bar-fill" style="--w: 11%"></span></span><span class="bar-val mono">27</span></li>
+                <li class="bar-row"><span class="bar-name">维护者</span><span class="bar-track"><span class="bar-fill" style="--w: 7%"></span></span><span class="bar-val mono">17</span></li>
+              </ul>
+              <p class="dash-note mono">社区用户发起 251 条，维护者仅 17 条</p>
+            </article>
+
+            <article class="dash-card dash-card--third">
+              <h3 class="dash-title">分诊健康度</h3>
+              <ul class="legend health-list" aria-label="Issue 分诊与维护健康度">
+                <li><i class="swatch swatch--accent"></i><span>无标签</span><span class="mono">157 · 53.2%</span></li>
+                <li><i class="swatch swatch--accent"></i><span>无指派人</span><span class="mono">270 · 91.5%</span></li>
+                <li><i class="swatch swatch--accent"></i><span>无里程碑</span><span class="mono">295 · 100%</span></li>
+                <li><i class="swatch swatch--cool"></i><span>零评论未关闭</span><span class="mono">16 / 63</span></li>
+                <li><i class="swatch swatch--cool"></i><span>90 天无更新的未关闭</span><span class="mono">61 / 63</span></li>
+                <li><i class="swatch swatch--cool"></i><span>平均评论数</span><span class="mono">2.3 条</span></li>
+              </ul>
+              <p class="dash-note mono">按新增字段自动汇总，无需额外 API 请求</p>
+            </article>
+
+            <article class="dash-card dash-card--table">
+              <h3 class="dash-title">Issue 明细 最新四条</h3>
+              <ul class="issue-list">
+                <li class="issue-row">
+                  <span class="issue-num mono">#602</span>
+                  <span class="issue-title">[proposal] Allow specifying a nonce for embedded script tags at render time for better CSP integration</span>
+                  <span class="chip chip--open">open</span>
+                  <span class="issue-label mono">enhancement</span>
+                </li>
+                <li class="issue-row">
+                  <span class="issue-num mono">#597</span>
+                  <span class="issue-title">[proposal] Do we have LinearGradient as color?</span>
+                  <span class="chip chip--open">open</span>
+                  <span class="issue-label mono">enhancement</span>
+                </li>
+                <li class="issue-row">
+                  <span class="issue-num mono">#596</span>
+                  <span class="issue-title">Reporting a security vulnerability</span>
+                  <span class="chip chip--open">open</span>
+                  <span class="issue-label mono">无标签</span>
+                </li>
+                <li class="issue-row">
+                  <span class="issue-num mono">#584</span>
+                  <span class="issue-title">[Bug] tooltip.ValueFormatter type string</span>
+                  <span class="chip chip--closed">closed</span>
+                  <span class="issue-label mono">bug</span>
+                </li>
+              </ul>
+            </article>
+          </div>
+        </div>
+        <p class="dash-source">示例数据来自 <a href="https://github.com/go-echarts/go-echarts" target="_blank" rel="noopener">go-echarts/go-echarts</a> 的真实导出结果，导出时间 2026-12-20 11:33；问题类型、关闭原因、账龄、讨论热度、作者构成与分诊健康度为新增维度。</p>
+      </div>
+    </section>
+
+    <!-- 能力 -->
+    <section class="section features" id="features">
+      <div class="container">
+        <header class="section-head">
+          <h2>为归档而生的细节</h2>
+          <p class="lead">从命令行参数到输出文件，都是为了让一份 Issue 数据能长期留在本地。</p>
+        </header>
+        <div class="bento" data-reveal>
+          <article class="tile tile--lead">
+            <div class="tile-head">
+              <h3>产物就是一组文件</h3>
+              <p>没有数据库，也没有常驻服务端进程。</p>
+            </div>
+            <pre class="tree mono"><code>issues_owner_repo/
+├── dashboard.html
+├── issues.json
+├── issue_47_….md
+├── summary.md
+└── charts/
+    ├── status_chart.html
+    ├── labels_chart.html
+    └── timeline_chart.html</code></pre>
+          </article>
+          <article class="tile tile--mid">
+            <h3>仓库地址，三种写法</h3>
+            <p>也可以传 <code>.</code>，自动读取当前仓库的 <code>.git/config</code>。</p>
+            <ul class="syntax mono">
+              <li>owner/repo</li>
+              <li>https://github.com/owner/repo</li>
+              <li>git@github.com:owner/repo.git</li>
+              <li>.</li>
+            </ul>
+          </article>
+          <article class="tile">
+            <h3>Web 交互模式</h3>
+            <p>不带参数启动本地页面，填仓库链接即可拉取、筛选、多选并做深度分析。</p>
+          </article>
+          <article class="tile">
+            <h3>本地规则引擎</h3>
+            <p>不接 AI 也能分类、定优先级 P0 到 P3、抽关键词，并汇总账龄、讨论热度、作者构成与首次响应。</p>
+          </article>
+          <article class="tile">
+            <h3>评论与标签一起归档</h3>
+            <p><code>-comment</code> 抓取评论；标签、指派人、里程碑写入每个 Markdown。</p>
+          </article>
+          <article class="tile tile--strip">
+            <div class="tile-head">
+              <h3>命令行优先的配置</h3>
+              <p>TOML 配置文件只补齐命令行没写的项。Token 可走 <code>GITHUB_TOKEN</code>、<code>AI_TOKEN</code> 或参数，不写入日志。</p>
+            </div>
+            <ul class="flags mono" aria-label="常用参数">
+              <li>-token</li>
+              <li>-ai</li>
+              <li>-chart</li>
+              <li>-dashboard</li>
+              <li>-serve</li>
+              <li>-includePR</li>
+              <li>-output</li>
+              <li>-port</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 上手 -->
+    <section class="section start" id="start">
+      <div class="container start-grid">
+        <header class="section-head">
+          <h2>四条命令，<br>跑通全流程</h2>
+          <p class="lead">只需要本机有 Go 1.23 或更高版本，GitHub Token 可选。</p>
+          <a class="text-link" href="https://github.com/ibarryyan/issue2file#readme" target="_blank" rel="noopener">阅读完整文档</a>
+        </header>
+
+        <div class="install" data-tabs>
+          <div class="seg" role="tablist" aria-label="使用场景">
+            <button type="button" role="tab" id="tab-install" aria-selected="true" aria-controls="panel-install">安装</button>
+            <button type="button" role="tab" id="tab-export" aria-selected="false" aria-controls="panel-export" tabindex="-1">导出</button>
+            <button type="button" role="tab" id="tab-ai" aria-selected="false" aria-controls="panel-ai" tabindex="-1">AI 分析</button>
+            <button type="button" role="tab" id="tab-web" aria-selected="false" aria-controls="panel-web" tabindex="-1">Web 模式</button>
+          </div>
+
+          <section class="install-panel" role="tabpanel" id="panel-install" aria-labelledby="tab-install" tabindex="0">
+            <div class="code-head">
+              <span class="mono">bash</span>
+              <button class="copy-btn" type="button" data-copy-target="code-install">复制</button>
+            </div>
+            <pre class="code mono"><code id="code-install">git clone https://github.com/ibarryyan/issue2file
+cd issue2file
+go mod tidy
+go build -o issue2file</code></pre>
+          </section>
+
+          <section class="install-panel" role="tabpanel" id="panel-export" aria-labelledby="tab-export" tabindex="0" hidden>
+            <div class="code-head">
+              <span class="mono">bash</span>
+              <button class="copy-btn" type="button" data-copy-target="code-export">复制</button>
+            </div>
+            <pre class="code mono"><code id="code-export"># 导出全部 Issue，默认过滤 Pull Request
+./issue2file owner/repo
+
+# 或从当前 Git 仓库读取 origin
+./issue2file .</code></pre>
+          </section>
+
+          <section class="install-panel" role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" tabindex="0" hidden>
+            <div class="code-head">
+              <span class="mono">bash</span>
+              <button class="copy-btn" type="button" data-copy-target="code-ai">复制</button>
+            </div>
+            <pre class="code mono"><code id="code-ai">export AI_TOKEN=sk-your-key
+./issue2file owner/repo --ai
+
+# 可选：-aiModel deepseek-chat
+#       -aiBaseURL https://api.deepseek.com/v1</code></pre>
+          </section>
+
+          <section class="install-panel" role="tabpanel" id="panel-web" aria-labelledby="tab-web" tabindex="0" hidden>
+            <div class="code-head">
+              <span class="mono">bash</span>
+              <button class="copy-btn" type="button" data-copy-target="code-web">复制</button>
+            </div>
+            <pre class="code mono"><code id="code-web"># 不传仓库参数即进入 Web 交互模式
+./issue2file
+
+# 指定端口并跳过自动打开浏览器
+./issue2file -web -port 9000 -noBrowser</code></pre>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收尾 -->
+    <section class="close">
+      <div class="container close-inner">
+        <h2 class="close-head">仓库里的每一条讨论，<br>都该留在你的硬盘上。</h2>
+        <div class="close-actions">
+          <a class="btn btn--primary" href="https://github.com/ibarryyan/issue2file" target="_blank" rel="noopener">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            <span>在 GitHub 查看仓库</span>
+          </a>
+          <span class="close-meta mono">MIT License / Go 1.23+</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="回到顶部">
+          <span class="brand-mark mono" aria-hidden="true">&gt;_</span>
+          <span class="brand-name">issue2file</span>
+        </a>
+        <p>把 GitHub Issue 导出为本地 Markdown、AI 总结与可视化面板。</p>
+      </div>
+      <nav class="footer-links" aria-label="页脚链接">
+        <a href="https://github.com/ibarryyan/issue2file" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/ibarryyan/issue2file#readme" target="_blank" rel="noopener">项目文档</a>
+        <a href="https://github.com/ibarryyan/issue2file/issues" target="_blank" rel="noopener">问题反馈</a>
+        <a href="https://github.com/ibarryyan/issue2file/blob/master/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </nav>
+      <p class="footer-credit">示例数据来自 go-echarts/go-echarts 的真实导出，导出时间 2026-12-20 11:08。</p>
+    </div>
+  </footer>
+
+  <p class="sr-only" role="status" aria-live="polite" id="copy-status"></p>
+  <script src="app.js" defer></script>
+</body>
+</html>

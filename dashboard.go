@@ -25,16 +25,23 @@ const (
 
 // IssueView 是单个 issue 在前端消费时的视图模型。
 type IssueView struct {
-	Number    int      `json:"number"`
-	Title     string   `json:"title"`
-	State     string   `json:"state"`
-	Author    string   `json:"author"`
-	Labels    []string `json:"labels"`
-	Comments  int      `json:"comments"`
-	CreatedAt string   `json:"createdAt"`
-	ClosedAt  string   `json:"closedAt"`
-	Days      *int     `json:"days"` // 已关闭=处理耗时；未关闭=存活天数
-	URL       string   `json:"url"`
+	Number            int      `json:"number"`
+	Title             string   `json:"title"`
+	State             string   `json:"state"`
+	Author            string   `json:"author"`
+	Labels            []string `json:"labels"`
+	Comments          int      `json:"comments"`
+	CreatedAt         string   `json:"createdAt"`
+	ClosedAt          string   `json:"closedAt"`
+	Days              *int     `json:"days"`              // 已关闭=处理耗时；未关闭=存活天数
+	AuthorAssociation string   `json:"authorAssociation"` // 作者身份：OWNER/MEMBER/CONTRIBUTOR/…
+	Category          string   `json:"category"`          // 规则引擎给出的问题类型
+	StateReason       string   `json:"stateReason"`       // 关闭原因：completed / not_planned / reopened
+	HasAssignee       bool     `json:"hasAssignee"`
+	HasMilestone      bool     `json:"hasMilestone"`
+	UpdatedAt         string   `json:"updatedAt"`
+	IdleDays          *int     `json:"idleDays"` // 距最后一次更新的天数
+	URL               string   `json:"url"`
 }
 
 // NameValue 是通用的「名称-数值」聚合项。
@@ -64,6 +71,13 @@ type Summary struct {
 	OpenAgeDays  *float64 `json:"openAgeDays"` // 未关闭 issue 的平均存活天数
 	Contributors int      `json:"contributors"`
 	LabelCount   int      `json:"labelCount"`
+	// 分诊健康度：衡量 issue 是否被及时归类、分派和回应
+	NoLabel     int     `json:"noLabel"`     // 没有任何标签
+	NoAssignee  int     `json:"noAssignee"`  // 没有指派人
+	NoMilestone int     `json:"noMilestone"` // 没有归属里程碑
+	SilentOpen  int     `json:"silentOpen"`  // 未关闭且 0 条评论
+	StaleOpen   int     `json:"staleOpen"`   // 未关闭且超过 90 天无更新
+	AvgComments float64 `json:"avgComments"` // 平均评论数
 }
 
 // Meta 描述数据集的来源信息。
@@ -78,13 +92,18 @@ type Meta struct {
 
 // DashboardData 是 dashboard 的完整数据集，同时落盘为 issues.json。
 type DashboardData struct {
-	Meta       Meta           `json:"meta"`
-	Summary    Summary        `json:"summary"`
-	StatusDist []NameValue    `json:"statusDist"`
-	LabelDist  []NameValue    `json:"labelDist"`
-	Monthly    []MonthlyPoint `json:"monthly"`
-	Creators   []NameValue    `json:"creators"`
-	Issues     []IssueView    `json:"issues"`
+	Meta            Meta           `json:"meta"`
+	Summary         Summary        `json:"summary"`
+	StatusDist      []NameValue    `json:"statusDist"`
+	LabelDist       []NameValue    `json:"labelDist"`
+	Monthly         []MonthlyPoint `json:"monthly"`
+	Creators        []NameValue    `json:"creators"`
+	CategoryDist    []NameValue    `json:"categoryDist"`    // 问题类型：缺陷/需求/咨询/文档/工程/其他
+	CloseReasonDist []NameValue    `json:"closeReasonDist"` // 关闭原因：已完成/不计划处理/重复/重新打开/未标注
+	OpenAgeDist     []NameValue    `json:"openAgeDist"`     // 未关闭 issue 的账龄结构
+	CommentsDist    []NameValue    `json:"commentsDist"`    // 讨论热度（评论条数分桶）
+	AuthorRoleDist  []NameValue    `json:"authorRoleDist"`  // 作者构成：维护者/贡献者/首次贡献者/社区用户
+	Issues          []IssueView    `json:"issues"`
 }
 
 func round1(f float64) float64 { return math.Round(f*10) / 10 }
@@ -117,6 +136,11 @@ func BuildDashboardDataWith(owner, repo string, issues []*github.Issue, includeP
 	statusCount := make(map[string]int)
 	labelCount := make(map[string]int)
 	creatorCount := make(map[string]int)
+	categoryCount := make(map[string]int)
+	reasonCount := make(map[string]int)
+	openAgeCount := make(map[string]int)
+	commentCount := make(map[string]int)
+	roleCount := make(map[string]int)
 
 	for _, issue := range issues {
 		if issue == nil {
@@ -136,15 +160,37 @@ func BuildDashboardDataWith(owner, repo string, issues []*github.Issue, includeP
 			labels = append(labels, l.GetName())
 		}
 
+		updated := issue.GetUpdatedAt().Time
+		if updated.IsZero() {
+			updated = created
+		}
+		idle := int(now.Sub(updated).Hours() / 24)
+		if idle < 0 {
+			idle = 0
+		}
+
+		hasAssignee := len(issue.Assignees) > 0 || issue.Assignee != nil
+		hasMilestone := issue.GetMilestone() != nil && strings.TrimSpace(issue.GetMilestone().GetTitle()) != ""
+		stateReason := strings.ToLower(issue.GetStateReason())
+		assoc := strings.ToUpper(issue.GetAuthorAssociation())
+		category, _ := classifyIssue(issue.GetTitle(), labels, issue.GetBody())
+
 		view := IssueView{
-			Number:    issue.GetNumber(),
-			Title:     issue.GetTitle(),
-			State:     state,
-			Author:    issue.GetUser().GetLogin(),
-			Labels:    labels,
-			Comments:  issue.GetComments(),
-			CreatedAt: created.Format(layoutDate),
-			URL:       issue.GetHTMLURL(),
+			Number:            issue.GetNumber(),
+			Title:             issue.GetTitle(),
+			State:             state,
+			Author:            issue.GetUser().GetLogin(),
+			Labels:            labels,
+			Comments:          issue.GetComments(),
+			CreatedAt:         created.Format(layoutDate),
+			AuthorAssociation: assoc,
+			Category:          category,
+			StateReason:       stateReason,
+			HasAssignee:       hasAssignee,
+			HasMilestone:      hasMilestone,
+			UpdatedAt:         updated.Format(layoutDate),
+			IdleDays:          &idle,
+			URL:               issue.GetHTMLURL(),
 		}
 
 		if ca := issue.ClosedAt; ca != nil && !ca.Time.IsZero() {
@@ -165,20 +211,47 @@ func BuildDashboardDataWith(owner, repo string, issues []*github.Issue, includeP
 		if view.Author != "" {
 			creatorCount[view.Author]++
 		}
+		categoryCount[category]++
+		if reason := closeReasonOf(state, stateReason); reason != "" {
+			reasonCount[reason]++
+		}
+		if state == "open" {
+			openAgeCount[openAgeBucket(idle)]++
+		}
+		commentCount[commentsBucket(view.Comments)]++
+		roleCount[authorRole(assoc)]++
 	}
 
 	// 汇总指标
 	s := Summary{Total: len(data.Issues)}
+	totalComments := 0
 	for _, v := range data.Issues {
 		if v.State == "open" {
 			s.Open++
+			if v.Comments == 0 {
+				s.SilentOpen++
+			}
+			if v.IdleDays != nil && *v.IdleDays > 90 {
+				s.StaleOpen++
+			}
 		} else {
 			s.Closed++
 		}
+		if len(v.Labels) == 0 {
+			s.NoLabel++
+		}
+		if !v.HasAssignee {
+			s.NoAssignee++
+		}
+		if !v.HasMilestone {
+			s.NoMilestone++
+		}
+		totalComments += v.Comments
 	}
 	if s.Total > 0 {
 		s.OpenRate = round1(float64(s.Open) / float64(s.Total) * 100)
 		s.CloseRate = round1(float64(s.Closed) / float64(s.Total) * 100)
+		s.AvgComments = round1(float64(totalComments) / float64(s.Total))
 	}
 
 	var closeSum, openSum float64
@@ -210,8 +283,101 @@ func BuildDashboardDataWith(owner, repo string, issues []*github.Issue, includeP
 	data.LabelDist = topN(labelCount, 10)
 	data.Creators = topN(creatorCount, 10)
 	data.Monthly = buildMonthly(data.Issues)
+	data.CategoryDist = orderedDist(categoryOrder, categoryCount)
+	data.CloseReasonDist = orderedDist(closeReasonOrder, reasonCount)
+	data.OpenAgeDist = orderedDist(openAgeOrder, openAgeCount)
+	data.CommentsDist = orderedDist(commentsBucketOrder, commentCount)
+	data.AuthorRoleDist = orderedDist(authorRoleOrder, roleCount)
 
 	return data
+}
+
+// 各类分布使用固定顺序，前端图表的图例顺序才稳定。
+var (
+	categoryOrder       = []string{catBug, catFeature, catQuestion, catDocs, catChore, catOther}
+	closeReasonOrder    = []string{"已完成", "不计划处理", "重复", "重新打开", "未标注"}
+	openAgeOrder        = []string{"30 天内", "31-90 天", "91-180 天", "181-365 天", "超过 365 天"}
+	commentsBucketOrder = []string{"0 条", "1-2 条", "3-5 条", "6-10 条", "10 条以上"}
+	authorRoleOrder     = []string{"维护者", "贡献者", "首次贡献者", "社区用户"}
+)
+
+// orderedDist 按给定顺序输出非零桶，避免 map 迭代导致输出抖动。
+func orderedDist(order []string, m map[string]int) []NameValue {
+	out := make([]NameValue, 0, len(order))
+	for _, name := range order {
+		if v := m[name]; v > 0 {
+			out = append(out, NameValue{Name: name, Value: v})
+		}
+	}
+	return out
+}
+
+// closeReasonOf 归一化 GitHub 的 state_reason 字段。
+// 未关闭 issue 不进入关闭原因分布，但被重新打开过的单独记一笔。
+func closeReasonOf(state, reason string) string {
+	if state != "closed" {
+		if reason == "reopened" {
+			return "重新打开"
+		}
+		return ""
+	}
+	switch reason {
+	case "completed":
+		return "已完成"
+	case "not_planned":
+		return "不计划处理"
+	case "duplicate":
+		return "重复"
+	case "reopened":
+		return "重新打开"
+	default:
+		return "未标注"
+	}
+}
+
+// openAgeBucket 按「距最后一次更新」的闲置天数给未关闭 issue 分桶。
+func openAgeBucket(idleDays int) string {
+	switch {
+	case idleDays <= 30:
+		return "30 天内"
+	case idleDays <= 90:
+		return "31-90 天"
+	case idleDays <= 180:
+		return "91-180 天"
+	case idleDays <= 365:
+		return "181-365 天"
+	default:
+		return "超过 365 天"
+	}
+}
+
+func commentsBucket(n int) string {
+	switch {
+	case n <= 0:
+		return "0 条"
+	case n <= 2:
+		return "1-2 条"
+	case n <= 5:
+		return "3-5 条"
+	case n <= 10:
+		return "6-10 条"
+	default:
+		return "10 条以上"
+	}
+}
+
+// authorRole 把 GitHub 的 author_association 归成四类身份。
+func authorRole(assoc string) string {
+	switch strings.ToUpper(assoc) {
+	case "OWNER", "MEMBER", "COLLABORATOR":
+		return "维护者"
+	case "CONTRIBUTOR":
+		return "贡献者"
+	case "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER":
+		return "首次贡献者"
+	default:
+		return "社区用户"
+	}
 }
 
 // topN 把计数 map 转成排序后的切片，n<=0 表示全量。

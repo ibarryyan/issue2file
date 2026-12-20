@@ -163,7 +163,8 @@ func TestRenderDashboard_ProducesSelfContainedPage(t *testing.T) {
 
 	for _, marker := range []string{
 		"const DATA = {", "id=\"kpis\"", "chart-status", "chart-labels",
-		"chart-monthly", "chart-creators", "id=\"tbody\"", "o/r",
+		"chart-monthly", "chart-creators", "chart-category", "chart-reason",
+		"chart-open-age", "chart-comments", "chart-roles", "id=\"tbody\"", "o/r",
 	} {
 		if !strings.Contains(html, marker) {
 			t.Fatalf("页面缺少必要标记 %q", marker)
