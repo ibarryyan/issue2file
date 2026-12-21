@@ -1045,3 +1045,38 @@ func TestNormalizeAIBaseURL(t *testing.T) {
 		}
 	}
 }
+
+// ---------- 容器部署：-host 0.0.0.0 ----------
+
+// 绑定非回环地址时，外部 Host 应当放行，但跨站 Origin 仍必须拒绝。
+func TestLocalGuard_ExposedMode(t *testing.T) {
+	srv, err := newWebServer(webOptions{Host: "0.0.0.0"})
+	if err != nil {
+		t.Fatalf("创建失败: %v", err)
+	}
+
+	// 外部域名访问：放行
+	rec := httptest.NewRecorder()
+	srv.routes().ServeHTTP(rec, requestWithHost("issue2file.example.com:8080"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("非回环模式下外部 Host 应放行，实际 %d", rec.Code)
+	}
+
+	// 同源请求：放行
+	req := requestWithHost("issue2file.example.com:8080")
+	req.Header.Set("Origin", "http://issue2file.example.com:8080")
+	rec = httptest.NewRecorder()
+	srv.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("同源 Origin 应放行，实际 %d", rec.Code)
+	}
+
+	// 跨站 Origin：拒绝
+	req = requestWithHost("issue2file.example.com:8080")
+	req.Header.Set("Origin", "https://evil.example.com")
+	rec = httptest.NewRecorder()
+	srv.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("跨站 Origin 应被拒绝，实际 %d", rec.Code)
+	}
+}

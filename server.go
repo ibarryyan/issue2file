@@ -17,13 +17,16 @@ import (
 
 // serveOutput 在本地启动一个只读 HTTP 服务，用于浏览输出目录中的面板与 Markdown 文件。
 // 它会一直阻塞，直到收到 SIGINT / SIGTERM 后优雅退出。
-func serveOutput(dir string, port int) error {
+func serveOutput(dir, host string, port int) error {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return fmt.Errorf("解析输出目录失败: %w", err)
 	}
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
 		return fmt.Errorf("输出目录不可用: %s", root)
+	}
+	if host == "" {
+		host = "127.0.0.1"
 	}
 
 	mux := http.NewServeMux()
@@ -40,7 +43,7 @@ func serveOutput(dir string, port int) error {
 		http.ServeFile(w, r, p)
 	})
 
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	addr := fmt.Sprintf("%s:%d", host, port)
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           mux,

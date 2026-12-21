@@ -85,6 +85,7 @@ func main() {
 
 		web       = flag.Bool("web", false, "启动 Web 交互界面（不带仓库参数时默认进入）")
 		noBrowser = flag.Bool("noBrowser", false, "Web 模式下不自动打开浏览器")
+		host      = flag.String("host", "127.0.0.1", "监听地址；容器部署时设为 0.0.0.0（会放开 Host 校验并改为同源校验）")
 	)
 
 	// 解析命令行参数
@@ -186,6 +187,7 @@ func main() {
 			aiKey = os.Getenv(EnvAIToken)
 		}
 		if err := runWebServer(webOptions{
+			Host:        *host,
 			Port:        *port,
 			GitHubToken: ghToken,
 			AIToken:     aiKey,
@@ -298,7 +300,7 @@ func main() {
 
 	// 启动本地 Web 服务浏览产出（阻塞直到 Ctrl+C）
 	if *serve {
-		if err := serveOutput(output, *port); err != nil {
+		if err := serveOutput(output, *host, *port); err != nil {
 			log.Fatalf("启动本地服务失败: %v", err)
 		}
 	}

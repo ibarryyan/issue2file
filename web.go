@@ -195,6 +195,7 @@ func randomID() (string, error) {
 
 // webOptions 是 Web 模式的启动参数。
 type webOptions struct {
+	Host         string // 监听地址，空值等价于 127.0.0.1；容器部署传 0.0.0.0
 	Port         int
 	GitHubToken  string // 来自 -token / 配置文件 / GITHUB_TOKEN，请求未带 token 时使用
 	AIToken      string // 来自 -aiToken / AI_TOKEN
@@ -246,12 +247,31 @@ func (s *webServer) localOnly(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
 
-		if host := hostOnly(r.Host); !isLoopback(host) {
-			writeErr(w, http.StatusForbidden, "仅允许本机访问该服务")
+		// 默认仅本机访问。显式绑定非回环地址（如容器内 -host 0.0.0.0）时，
+		// 改用「同源」校验：Origin 必须与本次请求的 Host 一致，
+		// 这样外部访问能正常工作，同时仍挡住跨站页面发起的 CSRF。
+		exposed := s.opts.Host != "" && !isLoopback(s.opts.Host)
+		host := hostOnly(r.Host)
+		if !exposed {
+			if !isLoopback(host) {
+				writeErr(w, http.StatusForbidden, "仅允许本机访问该服务")
+				return
+			}
+		} else if host == "" {
+			writeErr(w, http.StatusForbidden, "缺少 Host 头")
 			return
 		}
 		if o := r.Header.Get("Origin"); o != "" {
-			if u, err := url.Parse(o); err != nil || !isLoopback(u.Hostname()) {
+			u, err := url.Parse(o)
+			if err != nil {
+				writeErr(w, http.StatusForbidden, "拒绝跨站请求")
+				return
+			}
+			sameOrigin := strings.EqualFold(u.Host, r.Host)
+			if !exposed {
+				sameOrigin = isLoopback(u.Hostname())
+			}
+			if !sameOrigin {
 				writeErr(w, http.StatusForbidden, "拒绝跨站请求")
 				return
 			}
@@ -947,7 +967,7 @@ func runWebServer(o webOptions) error {
 	}
 	handler := srv.routes()
 
-	ln, port, err := listenWithFallback(o.Port)
+	ln, port, err := listenWithFallbackOn(o.Host, o.Port)
 	if err != nil {
 		return err
 	}
@@ -967,7 +987,12 @@ func runWebServer(o webOptions) error {
 		errCh <- nil
 	}()
 
-	addr := fmt.Sprintf("127.0.0.1:%d", port)
+	listenHost := o.Host
+	if listenHost == "" || listenHost == "0.0.0.0" || listenHost == "::" {
+		// 通配地址不能直接给用户点，展示时回退到本机回环
+		listenHost = "127.0.0.1"
+	}
+	addr := fmt.Sprintf("%s:%d", listenHost, port)
 	home := "http://" + addr + "/"
 	fmt.Println()
 	fmt.Println("issue2file Web 模式已启动")
@@ -1001,8 +1026,16 @@ func runWebServer(o webOptions) error {
 	return nil
 }
 
-// listenWithFallback 优先用指定端口，被占用时向后尝试 20 个端口。
+// listenWithFallback 优先用指定端口，被占用时向后尝试 20 个端口（默认仅回环）。
 func listenWithFallback(port int) (net.Listener, int, error) {
+	return listenWithFallbackOn("", port)
+}
+
+// listenWithFallbackOn 在指定地址上监听，空值等价于 127.0.0.1。
+func listenWithFallbackOn(host string, port int) (net.Listener, int, error) {
+	if host == "" {
+		host = "127.0.0.1"
+	}
 	if port <= 0 {
 		port = 8080
 	}
@@ -1012,7 +1045,7 @@ func listenWithFallback(port int) (net.Listener, int, error) {
 		if p > 65535 {
 			break
 		}
-		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+		ln, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, p))
 		if err == nil {
 			return ln, p, nil
 		}
